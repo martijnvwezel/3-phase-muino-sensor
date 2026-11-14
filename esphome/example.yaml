@@ -61,7 +61,7 @@ sensor:
     previous_consumption:
       name: "Previous consumption"
     current_consumption:
-      name: "${friendly_name} Current consumption"
+      name: "Current consumption"
     measurements_consistency:
       name: "Measurements consistency"
     flow_rate:
