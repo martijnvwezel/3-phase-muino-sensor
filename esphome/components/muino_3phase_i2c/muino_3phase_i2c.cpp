@@ -270,7 +270,7 @@ void Muino3PhaseI2CSensor::flow_rate_reset_() {
     }
 }
 
-void Muino3PhaseI2CSensor::save_consumptions(bool shutdown_occured) {
+void Muino3PhaseI2CSensor::save_data(bool shutdown_occured) {
     static uint32_t index_saved = -1;
     static uint32_t main_saved = -1;
     static uint32_t secondary_saved = -1;
@@ -305,7 +305,7 @@ void Muino3PhaseI2CSensor::save_consumptions(bool shutdown_occured) {
     }
 }
 
-void Muino3PhaseI2CSensor::restore_consumptions(bool startup_occured) {
+void Muino3PhaseI2CSensor::restore_data(bool startup_occured) {
     if (!index_pref_.load(&index_)) {
         index_ = 0;
     }
@@ -381,7 +381,7 @@ void Muino3PhaseI2CSensor::setup() {
 
     flow_rate = 0;
 
-    restore_consumptions(true);
+    restore_data(true);
 
     shutdown_consistency_pref_ = global_preferences->make_preference<uint8_t>(1020);
 }

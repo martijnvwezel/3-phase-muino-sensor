@@ -20,8 +20,8 @@ public:
     void update() override;
     void dump_config() override;
     float get_setup_priority() const override { return setup_priority::DATA; }
-    void before_flash() { save_consumptions(true); }
-    void on_shutdown() { save_consumptions(true); }
+    void before_flash() { save_data(true); }
+    void on_shutdown() { save_data(true); }
 
     void set_index_sensor(sensor::Sensor *sensor) { index_sensor_ = sensor; }
     void set_main_consumption_sensor(sensor::Sensor *sensor) { main_consumption_sensor_ = sensor; }
@@ -43,8 +43,8 @@ public:
     void reset_secondary_consumption();
     void reset_tertiary_consumption();
 
-    void save_consumptions(bool shutdown_occured = false);
-    void restore_consumptions(bool startup_occured = false);
+    void save_data(bool shutdown_occured = false);
+    void restore_data(bool startup_occured = false);
 
     bool phase_coarse(int sen_a, int sen_b, int sen_c);
     float mini_average(float x, float y, float alpha_cor);
