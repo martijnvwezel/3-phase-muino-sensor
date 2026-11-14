@@ -37,6 +37,7 @@ public:
     void set_measurements_consistency_sensor(binary_sensor::BinarySensor *sensor) { measurements_consistency_sensor_ = sensor; }
     void set_flow_rate_sensor(sensor::Sensor *sensor) { flow_rate_sensor_ = sensor; }
     void set_flow_rate_reset_time(uint8_t reset_time) { flow_rate_reset_time_ = reset_time; }
+    void set_time_since_last_index_reset_sensor(sensor::Sensor *sensor) { time_since_last_index_reset_sensor_ = sensor; }
 
     void reset_total();
     void reset_main_consumption();
@@ -78,9 +79,12 @@ protected:
     ESPPreferenceObject main_pref_;
     ESPPreferenceObject secondary_pref_;
     ESPPreferenceObject tertiary_pref_;
+    ESPPreferenceObject time_since_last_index_reset_pref_;
 
     // We don't want a direct access to this variable
     uint32_t index_;
+
+    uint32_t time_since_last_index_reset_ = 0;
 
     // After consumption has been saved during a shutdown event (`before_flash`, `on_shutdown`),
     // a specific value (shutdown_value_: 0xCC) is written.
@@ -134,6 +138,7 @@ protected:
     sensor::Sensor *current_consumption_sensor_{nullptr};
     binary_sensor::BinarySensor *measurements_consistency_sensor_{nullptr};
     sensor::Sensor *flow_rate_sensor_{nullptr};
+    sensor::Sensor *time_since_last_index_reset_sensor_{nullptr};
 
     text_sensor::TextSensor *debug_text_sensor_{nullptr};
 

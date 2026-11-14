@@ -275,6 +275,7 @@ void Muino3PhaseI2CSensor::save_data(bool shutdown_occured) {
     static uint32_t main_saved = -1;
     static uint32_t secondary_saved = -1;
     static uint32_t tertiary_saved = -1;
+    static uint32_t time_since_last_index_reset_saved = -1;
 
     ESP_LOGI(TAG, "Saving consumptions");
 
@@ -296,6 +297,11 @@ void Muino3PhaseI2CSensor::save_data(bool shutdown_occured) {
     if (tertiary_consumption != tertiary_saved) {
         tertiary_pref_.save(&tertiary_consumption);
         tertiary_saved = tertiary_consumption;
+    }
+
+    if (time_since_last_index_reset_ != time_since_last_index_reset_saved) {
+        time_since_last_index_reset_pref_.save(&time_since_last_index_reset_);
+        time_since_last_index_reset_saved = time_since_last_index_reset_;
     }
 
     // Shutdown occured, all values is now saved: We create a marker
@@ -320,6 +326,10 @@ void Muino3PhaseI2CSensor::restore_data(bool startup_occured) {
 
     if (!tertiary_pref_.load(&tertiary_consumption)) {
         tertiary_consumption = 0;
+    }
+
+    if (!time_since_last_index_reset_pref_.load(&time_since_last_index_reset_)) {
+        time_since_last_index_reset_ = 0;
     }
 
     // We ignore this if the measurements consistency sensor
@@ -379,6 +389,8 @@ void Muino3PhaseI2CSensor::setup() {
     secondary_pref_ = global_preferences->make_preference<uint32_t>(1002);
     tertiary_pref_ = global_preferences->make_preference<uint32_t>(1003);
 
+    time_since_last_index_reset_pref_ = global_preferences->make_preference<uint32_t>(1005);
+
     flow_rate = 0;
 
     restore_data(true);
@@ -421,6 +433,10 @@ void Muino3PhaseI2CSensor::update_values_() {
     if (flow_rate_sensor_ != nullptr)
         flow_rate_sensor_->publish_state((float)flow_rate);
 
+    if (time_since_last_index_reset_sensor_ != nullptr && time_since_last_index_reset_ > 0)
+        time_since_last_index_reset_sensor_->publish_state(
+            (millis() - time_since_last_index_reset_) / 1000
+        );
 }
 
 void Muino3PhaseI2CSensor::set_index(int value) {
@@ -429,6 +445,13 @@ void Muino3PhaseI2CSensor::set_index(int value) {
     // Currently, to accept the consistency of the sensor, the only way is to write the index.
     if (measurements_consistency_sensor_)
         measurements_consistency_sensor_->publish_state(false);
+
+    // Update time since last index reset sensor
+    time_since_last_index_reset_ = millis();
+    if (time_since_last_index_reset_sensor_ != nullptr)
+        time_since_last_index_reset_sensor_->publish_state(
+            (millis() - time_since_last_index_reset_) / 1000
+        );
 }
 
 void Muino3PhaseI2CSensor::reset_total() {
