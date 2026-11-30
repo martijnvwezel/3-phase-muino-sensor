@@ -9,6 +9,7 @@ from esphome.const import (
     ENTITY_CATEGORY_DIAGNOSTIC,
     STATE_CLASS_MEASUREMENT,
     STATE_CLASS_TOTAL_INCREASING,
+    DEVICE_CLASS_VOLUME_FLOW_RATE,
     CONF_UNIT_OF_MEASUREMENT,
     UNIT_LITRE,
 )
@@ -29,6 +30,7 @@ CONF_CURRENT_CONSUMPTION = "current_consumption"
 CONF_MEASUREMENTS_CONSISTENCY= "measurements_consistency"
 CONF_FLOW_RATE = "flow_rate"
 CONF_FLOW_RATE_RESET_TIME = "reset_time"
+CONF_TIME_SINCE_LAST_INDEX_RESET = "time_since_last_index_reset"
 
 UNIT_LITER_PER_MINUTE = "L/min"
 
@@ -88,13 +90,19 @@ CONFIG_SCHEMA = cv.Schema({
         device_class=DEVICE_CLASS_PROBLEM,
     ),
     cv.Optional(CONF_FLOW_RATE): sensor.sensor_schema(
-        device_class=DEVICE_CLASS_WATER,
+        device_class=DEVICE_CLASS_VOLUME_FLOW_RATE,
         state_class=STATE_CLASS_MEASUREMENT,
         accuracy_decimals=2,
     ).extend({
         cv.Optional(CONF_UNIT_OF_MEASUREMENT, default=UNIT_LITER_PER_MINUTE): cv.string,
         cv.Optional(CONF_FLOW_RATE_RESET_TIME, default=15): cv.positive_int,
     }),
+    cv.Optional(CONF_TIME_SINCE_LAST_INDEX_RESET): sensor.sensor_schema(
+        unit_of_measurement="s",
+        accuracy_decimals=0,
+        device_class=DEVICE_CLASS_DURATION,
+        state_class=STATE_CLASS_MEASUREMENT,
+    ),
 }).extend(cv.COMPONENT_SCHEMA).extend(i2c.i2c_device_schema(0x43))
 
 async def to_code(config):
@@ -156,3 +164,7 @@ async def to_code(config):
 
         if CONF_FLOW_RATE_RESET_TIME in config[CONF_FLOW_RATE]:
             cg.add(var.set_flow_rate_reset_time(config[CONF_FLOW_RATE][CONF_FLOW_RATE_RESET_TIME]))
+
+    if CONF_TIME_SINCE_LAST_INDEX_RESET in config:
+        sens = await sensor.new_sensor(config[CONF_TIME_SINCE_LAST_INDEX_RESET])
+        cg.add(var.set_time_since_last_index_reset_sensor(sens))

@@ -20,8 +20,8 @@ public:
     void update() override;
     void dump_config() override;
     float get_setup_priority() const override { return setup_priority::DATA; }
-    void before_flash() { save_consumptions(true); }
-    void on_shutdown() { save_consumptions(true); }
+    void before_flash() { save_data(true); }
+    void on_shutdown() { save_data(true); }
 
     void set_index_sensor(sensor::Sensor *sensor) { index_sensor_ = sensor; }
     void set_main_consumption_sensor(sensor::Sensor *sensor) { main_consumption_sensor_ = sensor; }
@@ -37,14 +37,15 @@ public:
     void set_measurements_consistency_sensor(binary_sensor::BinarySensor *sensor) { measurements_consistency_sensor_ = sensor; }
     void set_flow_rate_sensor(sensor::Sensor *sensor) { flow_rate_sensor_ = sensor; }
     void set_flow_rate_reset_time(uint8_t reset_time) { flow_rate_reset_time_ = reset_time; }
+    void set_time_since_last_index_reset_sensor(sensor::Sensor *sensor) { time_since_last_index_reset_sensor_ = sensor; }
 
     void reset_total();
     void reset_main_consumption();
     void reset_secondary_consumption();
     void reset_tertiary_consumption();
 
-    void save_consumptions(bool shutdown_occured = false);
-    void restore_consumptions(bool startup_occured = false);
+    void save_data(bool shutdown_occured = false);
+    void restore_data(bool startup_occured = false);
 
     bool phase_coarse(int sen_a, int sen_b, int sen_c);
     float mini_average(float x, float y, float alpha_cor);
@@ -78,9 +79,12 @@ protected:
     ESPPreferenceObject main_pref_;
     ESPPreferenceObject secondary_pref_;
     ESPPreferenceObject tertiary_pref_;
+    ESPPreferenceObject time_since_last_index_reset_pref_;
 
     // We don't want a direct access to this variable
     uint32_t index_;
+
+    uint32_t time_since_last_index_reset_ = 0;
 
     // After consumption has been saved during a shutdown event (`before_flash`, `on_shutdown`),
     // a specific value (shutdown_value_: 0xCC) is written.
@@ -134,6 +138,7 @@ protected:
     sensor::Sensor *current_consumption_sensor_{nullptr};
     binary_sensor::BinarySensor *measurements_consistency_sensor_{nullptr};
     sensor::Sensor *flow_rate_sensor_{nullptr};
+    sensor::Sensor *time_since_last_index_reset_sensor_{nullptr};
 
     text_sensor::TextSensor *debug_text_sensor_{nullptr};
 

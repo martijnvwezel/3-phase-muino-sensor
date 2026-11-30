@@ -135,11 +135,9 @@ float Muino3PhaseI2CSensor::max_average(float x, float y, float alpha_cor) {
 }
 
 bool Muino3PhaseI2CSensor::write_(uint8_t addr, uint8_t reg, uint8_t val) {
-    Wire.beginTransmission(addr);
-    Wire.write(reg);
-    Wire.write(val);
-
-    if (Wire.endTransmission() != 0) {
+    uint8_t data[2] = {reg, val};
+    auto err = this->bus_->write(addr, data, 2);
+    if (err != i2c::ERROR_OK) {
         ESP_LOGE(TAG, "Failed to write to 0x%02X", addr);
         return false;
     }
@@ -147,15 +145,16 @@ bool Muino3PhaseI2CSensor::write_(uint8_t addr, uint8_t reg, uint8_t val) {
     return true;
 }
 
-bool Muino3PhaseI2CSensor::write_(uint8_t addr, uint8_t reg, uint8_t* val, size_t length) {
-    Wire.beginTransmission(addr);
-    Wire.write(reg);
-
+bool Muino3PhaseI2CSensor::write_(uint8_t addr, uint8_t reg, uint8_t *val, size_t length) {
+    std::vector<uint8_t> data;
+    data.reserve(length + 1);
+    data.push_back(reg);
     for (size_t i = 0; i < length; i++) {
-        Wire.write(val[i]);
+        data.push_back(val[i]);
     }
 
-    if (Wire.endTransmission() != 0) {
+    auto err = this->bus_->write(addr, data.data(), data.size());
+    if (err != i2c::ERROR_OK) {
         ESP_LOGE(TAG, "Failed to write to 0x%02X", addr);
         return false;
     }
@@ -163,17 +162,11 @@ bool Muino3PhaseI2CSensor::write_(uint8_t addr, uint8_t reg, uint8_t* val, size_
     return true;
 }
 
-bool Muino3PhaseI2CSensor::read_(uint8_t addr, uint8_t reg, uint8_t* data, size_t length) {
-    Wire.beginTransmission(addr);
-    Wire.write(reg);
-    if (Wire.endTransmission(false) != 0) {
+bool Muino3PhaseI2CSensor::read_(uint8_t addr, uint8_t reg, uint8_t *data, size_t length) {
+    auto err = this->bus_->write_readv(addr, &reg, 1, data, length);
+    if (err != i2c::ERROR_OK) {
         ESP_LOGE(TAG, "Failed to read from 0x%02X", addr);
         return false;
-    }
-
-    Wire.requestFrom(addr, length);
-    for (size_t i = 0; i < length && Wire.available(); i++) {
-        data[i] = Wire.read();
     }
 
     return true;
@@ -277,11 +270,12 @@ void Muino3PhaseI2CSensor::flow_rate_reset_() {
     }
 }
 
-void Muino3PhaseI2CSensor::save_consumptions(bool shutdown_occured) {
+void Muino3PhaseI2CSensor::save_data(bool shutdown_occured) {
     static uint32_t index_saved = -1;
     static uint32_t main_saved = -1;
     static uint32_t secondary_saved = -1;
     static uint32_t tertiary_saved = -1;
+    static uint32_t time_since_last_index_reset_saved = -1;
 
     ESP_LOGI(TAG, "Saving consumptions");
 
@@ -305,6 +299,11 @@ void Muino3PhaseI2CSensor::save_consumptions(bool shutdown_occured) {
         tertiary_saved = tertiary_consumption;
     }
 
+    if (time_since_last_index_reset_ != time_since_last_index_reset_saved) {
+        time_since_last_index_reset_pref_.save(&time_since_last_index_reset_);
+        time_since_last_index_reset_saved = time_since_last_index_reset_;
+    }
+
     // Shutdown occured, all values is now saved: We create a marker
     // to be able to check this on the next boot.
     if (shutdown_occured && measurements_consistency_sensor_) {
@@ -312,7 +311,7 @@ void Muino3PhaseI2CSensor::save_consumptions(bool shutdown_occured) {
     }
 }
 
-void Muino3PhaseI2CSensor::restore_consumptions(bool startup_occured) {
+void Muino3PhaseI2CSensor::restore_data(bool startup_occured) {
     if (!index_pref_.load(&index_)) {
         index_ = 0;
     }
@@ -327,6 +326,10 @@ void Muino3PhaseI2CSensor::restore_consumptions(bool startup_occured) {
 
     if (!tertiary_pref_.load(&tertiary_consumption)) {
         tertiary_consumption = 0;
+    }
+
+    if (!time_since_last_index_reset_pref_.load(&time_since_last_index_reset_)) {
+        time_since_last_index_reset_ = 0;
     }
 
     // We ignore this if the measurements consistency sensor
@@ -386,9 +389,11 @@ void Muino3PhaseI2CSensor::setup() {
     secondary_pref_ = global_preferences->make_preference<uint32_t>(1002);
     tertiary_pref_ = global_preferences->make_preference<uint32_t>(1003);
 
+    time_since_last_index_reset_pref_ = global_preferences->make_preference<uint32_t>(1005);
+
     flow_rate = 0;
 
-    restore_consumptions(true);
+    restore_data(true);
 
     shutdown_consistency_pref_ = global_preferences->make_preference<uint8_t>(1020);
 }
@@ -428,6 +433,10 @@ void Muino3PhaseI2CSensor::update_values_() {
     if (flow_rate_sensor_ != nullptr)
         flow_rate_sensor_->publish_state((float)flow_rate);
 
+    if (time_since_last_index_reset_sensor_ != nullptr && time_since_last_index_reset_ > 0)
+        time_since_last_index_reset_sensor_->publish_state(
+            (millis() - time_since_last_index_reset_) / 1000
+        );
 }
 
 void Muino3PhaseI2CSensor::set_index(int value) {
@@ -436,6 +445,13 @@ void Muino3PhaseI2CSensor::set_index(int value) {
     // Currently, to accept the consistency of the sensor, the only way is to write the index.
     if (measurements_consistency_sensor_)
         measurements_consistency_sensor_->publish_state(false);
+
+    // Update time since last index reset sensor
+    time_since_last_index_reset_ = millis();
+    if (time_since_last_index_reset_sensor_ != nullptr)
+        time_since_last_index_reset_sensor_->publish_state(
+            (millis() - time_since_last_index_reset_) / 1000
+        );
 }
 
 void Muino3PhaseI2CSensor::reset_total() {
@@ -479,7 +495,7 @@ void Muino3PhaseI2CSensor::update() {
     uint32_t now = millis();
     char buffer[50];
 
-    if (millis() - last_update_ >= 100) {
+    if (millis() - last_update_ >= 1000) {
         if (debug_mode_) {
             if (a_sensor_ != nullptr) {
                 snprintf(
