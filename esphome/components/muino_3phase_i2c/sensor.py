@@ -9,6 +9,7 @@ from esphome.const import (
     ENTITY_CATEGORY_DIAGNOSTIC,
     STATE_CLASS_MEASUREMENT,
     STATE_CLASS_TOTAL_INCREASING,
+    DEVICE_CLASS_VOLUME_FLOW_RATE,
     CONF_UNIT_OF_MEASUREMENT,
     UNIT_LITRE,
 )
@@ -89,7 +90,7 @@ CONFIG_SCHEMA = cv.Schema({
         device_class=DEVICE_CLASS_PROBLEM,
     ),
     cv.Optional(CONF_FLOW_RATE): sensor.sensor_schema(
-        device_class=DEVICE_CLASS_WATER,
+        device_class=DEVICE_CLASS_VOLUME_FLOW_RATE,
         state_class=STATE_CLASS_MEASUREMENT,
         accuracy_decimals=2,
     ).extend({
